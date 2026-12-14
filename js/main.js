@@ -48,3 +48,4 @@ const total = tarifaElectricaMedioDia * cantidad;
 console.log(
   `${cantidad} bicicletas ${tipoBicicleta} por ${planAlquiler} = $${total.toLocaleString('es-CO')}`
 );
+
