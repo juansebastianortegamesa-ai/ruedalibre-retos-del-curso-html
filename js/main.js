@@ -1,62 +1,61 @@
 (() => {
   'use strict';
-  console.log('Rueda Libre JS v0.2 cargado');
-  
-  //constantes//
-  const tarifaUrbanaHora = 10_000;
-  const tarifaUrbanaMedioDia = 30_000;
-  const tarifaUrbanaDiaCompleto = 50_000;
 
-  // Bicicleta de Montaña//
-  const tarifaMontanaHora = 15_000;
-  const tarifaMontanaMedioDia = 45_000;
-  const tarifaMontanaDiaCompleto = 70_000;
+  // Unicas constantes fuera de funciones: las 9 tarifas base
+  const tarifaUrbanaHora = 10000;
+  const tarifaUrbanaMedioDia = 30000;
+  const tarifaUrbanaDiaCompleto = 50000;
 
-  // Bicicleta Eléctrica//
-  const tarifaElectricaHora = 25_000;
-  const tarifaElectricaMedioDia = 70_000;
-  const tarifaElectricaDiaCompleto = 110_000;
+  const tarifaMontanaHora = 15000;
+  const tarifaMontanaMedioDia = 45000;
+  const tarifaMontanaDiaCompleto = 70000;
 
-  // Constantes de negocio y seguridad numerica (evitan numeros magicos)
-  const DESCUENTO_ELECTRICA = 0.2;
-  const MAX_CANTIDAD_BICICLETAS = 6;
-  const PATRON_ENTERO_POSITIVO = /^\d+$/;
-  const PATRON_DIACRITICOS = /[\u0300-\u036f]/g;
-  const PATRON_ESPACIOS = /\s+/g;
-  const PATRON_RUTA_TARIFAS = /(?:^|\/)tarifas(?:\.html)?\/?$/;
+  const tarifaElectricaHora = 25000;
+  const tarifaElectricaMedioDia = 70000;
+  const tarifaElectricaDiaCompleto = 110000;
 
-  // Tabla de tarifas conservada de v0.1 para consulta rapida en consola
-  const tablaTarifas = {
-    Urbana: {
-      '1 Hora': tarifaUrbanaHora,
-      'Medio Día': tarifaUrbanaMedioDia,
-      'Día Completo': tarifaUrbanaDiaCompleto,
-    },
-    Montaña: {
-      '1 Hora': tarifaMontanaHora,
-      'Medio Día': tarifaMontanaMedioDia,
-      'Día Completo': tarifaMontanaDiaCompleto,
-    },
-    Eléctrica: {
-      '1 Hora': tarifaElectricaHora,
-      'Medio Día': tarifaElectricaMedioDia,
-      'Día Completo': tarifaElectricaDiaCompleto,
-    },
-  };
+  function obtenerMaxCantidad() {
+    return 6;
+  }
 
-  console.table(tablaTarifas);
+  function normalizarCero(valor) {
+    return valor === 0 ? 0 : valor;
+  }
 
-  // esto pa normalizar el texto//
+  function mostrarTablaTarifas() {
+    const tablaTarifas = {
+      Urbana: {
+        '1 Hora': tarifaUrbanaHora,
+        'Medio Día': tarifaUrbanaMedioDia,
+        'Día Completo': tarifaUrbanaDiaCompleto,
+      },
+      Montaña: {
+        '1 Hora': tarifaMontanaHora,
+        'Medio Día': tarifaMontanaMedioDia,
+        'Día Completo': tarifaMontanaDiaCompleto,
+      },
+      Eléctrica: {
+        '1 Hora': tarifaElectricaHora,
+        'Medio Día': tarifaElectricaMedioDia,
+        'Día Completo': tarifaElectricaDiaCompleto,
+      },
+    };
+
+    console.table(tablaTarifas);
+  }
+
   function normalizarTexto(texto) {
+    const patronDiacriticos = /[\u0300-\u036f]/g;
+    const patronEspacios = /\s+/g;
+
     return texto
       .trim()
       .toLowerCase()
       .normalize('NFD')
-      .replace(PATRON_DIACRITICOS, '')
-      .replace(PATRON_ESPACIOS, ' ');
+      .replace(patronDiacriticos, '')
+      .replace(patronEspacios, ' ');
   }
 
-  //esto sirve para comprobar la ruta de tarifas//
   function esRutaDeTarifas() {
     if (
       typeof window === 'undefined' ||
@@ -66,17 +65,36 @@
       return false;
     }
 
+    const patronRutaTarifas = /(?:^|\/)tarifas(?:\.html)?\/?$/;
     const rutaLimpia = window.location.pathname
       .replace(/\\/g, '/')
       .split('?')[0]
       .split('#')[0]
       .toLowerCase();
 
-    return PATRON_RUTA_TARIFAS.test(rutaLimpia);
+    return patronRutaTarifas.test(rutaLimpia);
   }
 
-  function formatearPesos(monto) {
-    return `$${monto.toLocaleString('es-CO')}`;
+  // Formatea pesos con separador de miles usando ciclo while y template literal
+  // (en la semana 3 se cambiara por Intl).
+  // Alinea el redondeo con Math.round() nativo de JS (-0.5 -> $0, -1.5 -> -$1).
+  function formatearPesos(valor) {
+    if (!Number.isFinite(valor) || Math.abs(valor) > Number.MAX_SAFE_INTEGER) {
+      return 'Valor no disponible';
+    }
+
+    const redondeado = Math.round(valor);
+    const entero = Math.abs(redondeado);
+    const signo = redondeado < 0 ? '-' : '';
+    let digitos = String(entero);
+    let grupos = '';
+
+    while (digitos.length > 3) {
+      grupos = `.${digitos.slice(-3)}${grupos}`;
+      digitos = digitos.slice(0, -3);
+    }
+
+    return `${signo}$${digitos}${grupos}`;
   }
 
   function normalizarTipoBicicleta(entrada) {
@@ -96,6 +114,7 @@
     }
   }
 
+  // Conserva los alias de v0.2 ('hora' y 'media dia') por compatibilidad con el menu anterior
   function normalizarPlan(entrada) {
     if (typeof entrada !== 'string') {
       return null;
@@ -155,132 +174,223 @@
     return null;
   }
 
-// este sirve para validar las cantidades ingresadas como positivos y descarta todo lo que no sea un numero entero positivo//
+  function esCantidadValida(cantidad) {
+    return (
+      Number.isInteger(cantidad) &&
+      cantidad >= 1 &&
+      cantidad <= obtenerMaxCantidad()
+    );
+  }
+
   function parsearCantidad(entrada) {
     if (typeof entrada !== 'string') {
       return null;
     }
 
+    const patronEnteroPositivo = /^\d+$/;
     const textoCantidad = entrada.trim();
-    if (!PATRON_ENTERO_POSITIVO.test(textoCantidad)) {
+    if (!patronEnteroPositivo.test(textoCantidad)) {
       return null;
     }
 
     const cantidad = Number(textoCantidad);
-
-    
-    if (
-      Number.isNaN(cantidad) ||
-      !Number.isInteger(cantidad) ||
-      !Number.isSafeInteger(cantidad) ||
-      cantidad < 1 ||
-      cantidad > MAX_CANTIDAD_BICICLETAS
-    ) {
-      return null;
-    }
-
-    return cantidad;
+    return esCantidadValida(cantidad) ? cantidad : null;
   }
 
-  /**
-   * Selecciona la tarifa unitaria con switch anidado (3 tipos x 3 planes).
-   */
-  function obtenerTarifaUnitaria(tipoNormalizado, planNormalizado) {
-    let tarifaUnitaria = 0;
-
-   
+  function buscarTarifaNormalizada(tipoNormalizado, planNormalizado) {
     switch (tipoNormalizado) {
       case 'urbana':
         switch (planNormalizado) {
           case '1 hora':
-            tarifaUnitaria = tarifaUrbanaHora;
-            break;
+            return tarifaUrbanaHora;
           case 'medio día':
-            tarifaUnitaria = tarifaUrbanaMedioDia;
-            break;
+            return tarifaUrbanaMedioDia;
           case 'día completo':
-            tarifaUnitaria = tarifaUrbanaDiaCompleto;
-            break;
+            return tarifaUrbanaDiaCompleto;
           default:
-            tarifaUnitaria = 0;
-            break;
+            return 0;
         }
-        break;
 
       case 'montaña':
         switch (planNormalizado) {
           case '1 hora':
-            tarifaUnitaria = tarifaMontanaHora;
-            break;
+            return tarifaMontanaHora;
           case 'medio día':
-            tarifaUnitaria = tarifaMontanaMedioDia;
-            break;
+            return tarifaMontanaMedioDia;
           case 'día completo':
-            tarifaUnitaria = tarifaMontanaDiaCompleto;
-            break;
+            return tarifaMontanaDiaCompleto;
           default:
-            tarifaUnitaria = 0;
-            break;
+            return 0;
         }
-        break;
 
       case 'eléctrica':
         switch (planNormalizado) {
           case '1 hora':
-            tarifaUnitaria = tarifaElectricaHora;
-            break;
+            return tarifaElectricaHora;
           case 'medio día':
-            tarifaUnitaria = tarifaElectricaMedioDia;
-            break;
+            return tarifaElectricaMedioDia;
           case 'día completo':
-            tarifaUnitaria = tarifaElectricaDiaCompleto;
-            break;
+            return tarifaElectricaDiaCompleto;
           default:
-            tarifaUnitaria = 0;
-            break;
+            return 0;
         }
-        break;
 
       default:
-        tarifaUnitaria = 0;
-        break;
+        return 0;
     }
-
-    return tarifaUnitaria;
   }
 
-  //Evalua las promociones monetarias excluyentes mediante if / else if / else.*//
-  function calcularPromocion(tipoNormalizado, diaNormalizado, cantidad, tarifaUnitaria, subtotal) {
-    let descuento = 0;
-    let promocionAplicada = 'Ninguna';
+  // Regla 1: tarifa unitaria por tipo y plan (retorna 0 si no existe)
+  function obtenerTarifa(tipo, plan) {
+    const tipoNormalizado = normalizarTipoBicicleta(tipo);
+    if (tipoNormalizado === null) {
+      return 0;
+    }
 
-    // Promocion 1: Martes 2x1 en bicicletas urbanas
-    if (tipoNormalizado === 'urbana' && diaNormalizado === 'martes') {
-      
-      const unidadesAPagar = Math.ceil(cantidad / 2);
-      const totalConPromo = unidadesAPagar * tarifaUnitaria;
-      descuento = subtotal - totalConPromo;
-      promocionAplicada =
-        descuento > 0
-          ? `Martes 2x1 en urbanas (pagas ${unidadesAPagar} de ${cantidad})`
-          : 'Martes 2x1 disponible (lleva una segunda urbana sin costo extra)';
-    } else if (
-      // Promocion 2: 20 % de descuento en electricas de lunes a jueves
+    const planNormalizado = normalizarPlan(plan);
+    if (planNormalizado === null) {
+      return 0;
+    }
+
+    return buscarTarifaNormalizada(tipoNormalizado, planNormalizado);
+  }
+
+  function esPromoMartesUrbana(tipoNormalizado, diaNormalizado) {
+    return tipoNormalizado === 'urbana' && diaNormalizado === 'martes';
+  }
+
+  function esPromoElectrica(tipoNormalizado, diaNormalizado) {
+    return (
       tipoNormalizado === 'eléctrica' &&
       (diaNormalizado === 'lunes' ||
         diaNormalizado === 'martes' ||
         diaNormalizado === 'miércoles' ||
         diaNormalizado === 'jueves')
-    ) {
-      
-      descuento = Math.round(subtotal * DESCUENTO_ELECTRICA);
-      promocionAplicada = '20 % de descuento en eléctricas (lunes a jueves)';
-    } else {
-      descuento = 0;
-      promocionAplicada = 'Ninguna';
+    );
+  }
+
+  function calcularUnidadesAPagar(cantidad) {
+    return Math.ceil(cantidad / 2);
+  }
+
+  // Calcula Math.round((valor * numerador) / denominador) por cociente y resto
+  // para evitar perdida de precision float64 cerca de Number.MAX_SAFE_INTEGER.
+  function multiplicarYRedondearFraccion(valor, numerador, denominador) {
+    const entero = Math.trunc(valor);
+    const fraccion = valor - entero;
+    const resto = entero % denominador;
+    const cociente = (entero - resto) / denominador;
+    const parteEntera = cociente * numerador;
+    const ajuste = Math.round((resto * numerador + fraccion * numerador) / denominador);
+
+    return normalizarCero(parteEntera + ajuste);
+  }
+
+  function calcularTotalPromo2x1(subtotal, cantidad) {
+    if (cantidad === 1) {
+      return normalizarCero(Math.round(subtotal));
+    }
+    if (cantidad % 2 === 0) {
+      return multiplicarYRedondearFraccion(subtotal, 1, 2);
+    }
+    return multiplicarYRedondearFraccion(
+      subtotal,
+      calcularUnidadesAPagar(cantidad),
+      cantidad
+    );
+  }
+
+  function aplicarDescuentoElectrica(subtotal) {
+    // 1 - 20 % = 4 / 5 exacto via cociente y resto
+    return multiplicarYRedondearFraccion(subtotal, 4, 5);
+  }
+
+  function calcularTotalConPromocion(subtotal, tipoNormalizado, diaNormalizado, cantidad) {
+    if (esPromoMartesUrbana(tipoNormalizado, diaNormalizado)) {
+      return calcularTotalPromo2x1(subtotal, cantidad);
     }
 
-    return { descuento, promocionAplicada };
+    if (esPromoElectrica(tipoNormalizado, diaNormalizado)) {
+      return aplicarDescuentoElectrica(subtotal);
+    }
+
+    return normalizarCero(Math.round(subtotal));
+  }
+
+  // Regla 2: aplica promocion sobre subtotal exacto y redondea al final
+  // (retorna null si algun dato es invalido)
+  function aplicarPromocion(subtotal, tipo, dia, cantidad) {
+    if (
+      !Number.isFinite(subtotal) ||
+      subtotal < 0 ||
+      subtotal > Number.MAX_SAFE_INTEGER ||
+      !esCantidadValida(cantidad)
+    ) {
+      return null;
+    }
+
+    const tipoNormalizado = normalizarTipoBicicleta(tipo);
+    const diaNormalizado = normalizarDia(dia);
+    if (tipoNormalizado === null || diaNormalizado === null) {
+      return null;
+    }
+
+    return calcularTotalConPromocion(subtotal, tipoNormalizado, diaNormalizado, cantidad);
+  }
+
+  function construirTextoPromocion(tipoNormalizado, diaNormalizado, cantidad) {
+    if (esPromoMartesUrbana(tipoNormalizado, diaNormalizado)) {
+      return cantidad >= 2
+        ? `Martes 2x1 en urbanas (pagas ${calcularUnidadesAPagar(cantidad)} de ${cantidad})`
+        : 'Martes 2x1 disponible (lleva una segunda urbana sin costo extra)';
+    }
+
+    if (esPromoElectrica(tipoNormalizado, diaNormalizado)) {
+      return '20 % de descuento en eléctricas (lunes a jueves)';
+    }
+
+    return 'Ninguna';
+  }
+
+  function obtenerTextoPromocion(tipo, dia, cantidad) {
+    if (!esCantidadValida(cantidad)) {
+      return 'Ninguna';
+    }
+
+    const tipoNormalizado = normalizarTipoBicicleta(tipo);
+    const diaNormalizado = normalizarDia(dia);
+    if (tipoNormalizado === null || diaNormalizado === null) {
+      return 'Ninguna';
+    }
+
+    return construirTextoPromocion(tipoNormalizado, diaNormalizado, cantidad);
+  }
+
+  // Orquesta tarifa -> promocion normalizando cada entrada una sola vez.
+  // Funcion pura: retorna el total y no imprime.
+  function cotizar(tipo, plan, cantidad = 1, dia = 'lunes') {
+    if (!esCantidadValida(cantidad)) {
+      return null;
+    }
+
+    const tipoNormalizado = normalizarTipoBicicleta(tipo);
+    const planNormalizado = normalizarPlan(plan);
+    const diaNormalizado = normalizarDia(dia);
+    if (tipoNormalizado === null || planNormalizado === null || diaNormalizado === null) {
+      return null;
+    }
+
+    const tarifaUnitaria = buscarTarifaNormalizada(tipoNormalizado, planNormalizado);
+    if (tarifaUnitaria === 0) {
+      return null;
+    }
+
+    return calcularTotalConPromocion(
+      tarifaUnitaria * cantidad,
+      tipoNormalizado,
+      diaNormalizado,
+      cantidad
+    );
   }
 
   function construirResumen({
@@ -309,183 +419,360 @@ Cumpleaños: ${beneficioCumple}
 ===============================================`;
   }
 
-  //  GUARDIA DE RUTA: el menu con prompt/alert solo se abre en paginas/tarifas.html
-  const estaEnTarifas = esRutaDeTarifas();
+  function capturarEstadoGlobal() {
+    const tieneGlobalThis = typeof globalThis !== 'undefined';
+    const tieneWindow = typeof window !== 'undefined';
 
-  
-  if (!estaEnTarifas) {
-    return;
+    return {
+      tieneGlobalThis,
+      tieneWindow,
+      mismoObjetoGlobal: tieneGlobalThis && tieneWindow && globalThis === window,
+      clavesGlobal: tieneGlobalThis ? new Set(Reflect.ownKeys(globalThis)) : null,
+      clavesWindow: tieneWindow ? new Set(Reflect.ownKeys(window)) : null,
+    };
   }
 
-  console.log('=== Cotizador Interactivo de Rueda Libre v0.2 iniciado ===');
+  function obtenerPropiedadesNuevas(objeto, clavesIniciales, clavesPermitidas) {
+    const filtradas = [];
 
-  let accionUsuario = '';
+    for (const clave of Reflect.ownKeys(objeto)) {
+      if (!clavesIniciales.has(clave) && !clavesPermitidas.has(clave)) {
+        filtradas.push(clave);
+      }
+    }
 
-  do {
-    
-    // PASO 1: TIPO DE BICICLETA (entrada, salida y validacion temprana)
-    
-    const entradaTipo = prompt(
-      'Rueda Libre - Cotizador v0.2\n' +
-        'Ingresa el tipo de bicicleta (urbana, montaña, eléctrica)\n' +
-        "o escribe 'salir' para terminar:"
+    return filtradas;
+  }
+
+  function verificarSinFugas(estadoGlobalInicial) {
+    const permitidasSoloVacio = new Set();
+    const permitidasApi = new Set(['ruedaLibre']);
+
+    if (estadoGlobalInicial.tieneGlobalThis) {
+      const permitidasGlobal = estadoGlobalInicial.mismoObjetoGlobal
+        ? permitidasApi
+        : permitidasSoloVacio;
+      const fugasGlobal = obtenerPropiedadesNuevas(
+        globalThis,
+        estadoGlobalInicial.clavesGlobal,
+        permitidasGlobal
+      );
+      if (fugasGlobal.length > 0) {
+        return false;
+      }
+    }
+
+    if (estadoGlobalInicial.tieneWindow) {
+      const fugasWindow = obtenerPropiedadesNuevas(
+        window,
+        estadoGlobalInicial.clavesWindow,
+        permitidasApi
+      );
+      if (fugasWindow.length > 0) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  // 6 casos del dia 2 + 3 casos limite corregidos + 1 verificacion real de scope (10 console.assert)
+  function ejecutarAserciones(lanzarEnFallo = false, verificarScope = () => true) {
+    let total = 0;
+    const fallos = [];
+
+    function registrar(condicion, mensaje) {
+      total += 1;
+      if (!condicion) {
+        fallos.push(mensaje);
+      }
+      return condicion;
+    }
+
+    console.assert(
+      registrar(cotizar('urbana', '1 hora', 2, 'martes') === 10000, 'martes 2x1 par'),
+      'martes 2x1 par'
+    );
+    console.assert(
+      registrar(cotizar('urbana', '1 hora', 3, 'martes') === 20000, 'martes 2x1 impar'),
+      'martes 2x1 impar'
+    );
+    console.assert(
+      registrar(cotizar('eléctrica', '1 hora') === 20000, 'defaults: lunes aplica 20 %'),
+      'defaults: lunes aplica 20 %'
+    );
+    console.assert(
+      registrar(cotizar('eléctrica', 'medio día', 2, 'miércoles') === 112000, '20 % miércoles'),
+      '20 % miércoles'
+    );
+    console.assert(
+      registrar(cotizar('eléctrica', '1 hora', 2, 'viernes') === 50000, 'viernes sin descuento'),
+      'viernes sin descuento'
+    );
+    console.assert(
+      registrar(cotizar('montaña', 'día completo', 2, 'martes') === 140000, 'montaña no tiene promo'),
+      'montaña no tiene promo'
+    );
+    console.assert(
+      registrar(
+        obtenerTextoPromocion('urbana', 'martes', 2, 0) ===
+          'Martes 2x1 en urbanas (pagas 1 de 2)',
+        'texto 2x1 depende de cantidad >= 2 aunque pasen descuento 0'
+      ),
+      'texto 2x1 depende de cantidad >= 2 aunque pasen descuento 0'
+    );
+    console.assert(
+      registrar(
+        aplicarPromocion(9007199254740989, 'urbana', 'martes', 5) === 5404319552844593,
+        '2x1 con cantidad 5 exacto cerca de MAX_SAFE_INTEGER'
+      ),
+      '2x1 con cantidad 5 exacto cerca de MAX_SAFE_INTEGER'
+    );
+    console.assert(
+      registrar(formatearPesos(-0.5) === '$0', 'formatearPesos alinea -0.5 con Math.round nativo'),
+      'formatearPesos alinea -0.5 con Math.round nativo'
+    );
+    console.assert(
+      registrar(
+        verificarScope(),
+        'el modulo no agrega propiedades globales distintas de window.ruedaLibre'
+      ),
+      'el modulo no agrega propiedades globales distintas de window.ruedaLibre'
     );
 
-    if (entradaTipo === null) {
-      accionUsuario = 'salir';
-      console.log('Cotizador cancelado por el usuario.');
-      break;
+    if (fallos.length > 0 && lanzarEnFallo) {
+      throw new Error(
+        `Fallaron ${fallos.length} de ${total} aserciones: ${fallos.join(' | ')}`
+      );
     }
 
-    if (typeof entradaTipo === 'string' && normalizarTexto(entradaTipo) === 'salir') {
-      accionUsuario = 'salir';
-      console.log('Sesión del cotizador finalizada.');
-      break;
-    }
+    return { total, fallos };
+  }
 
-    const tipoNormalizado = normalizarTipoBicicleta(entradaTipo);
-    if (tipoNormalizado === null) {
-      const mensajeTipo = `Tipo de bicicleta inválido: "${entradaTipo}". Opciones: urbana, montaña, eléctrica.`;
-      console.warn(mensajeTipo);
-      alert(mensajeTipo);
-      continue;
-    }
+  function solicitarEntrada({ mensaje, validar, construirMensajeError, etapa }) {
+    const entrada = prompt(mensaje);
 
-    
-    //PLAN (entrada y validacion temprana)
-    const entradaPlan = prompt('Ingresa el plan (1 hora, medio día, día completo):');
-
-    if (entradaPlan === null) {
-      console.warn('Cotización cancelada al solicitar el plan.');
+    if (entrada === null || entrada === undefined) {
+      console.warn(`Cotización cancelada al ${etapa}.`);
       alert('Operación cancelada. Volviendo al menú principal.');
-      continue;
+      return null;
     }
 
-    const planNormalizado = normalizarPlan(entradaPlan);
-    if (planNormalizado === null) {
-      const mensajePlan = `Plan inválido: "${entradaPlan}". Opciones: 1 hora, medio día, día completo.`;
-      console.warn(mensajePlan);
-      alert(mensajePlan);
-      continue;
+    const valorValidado = validar(entrada);
+    if (valorValidado === null) {
+      const mensajeError = construirMensajeError(entrada);
+      console.warn(mensajeError, 'Valor recibido:', entrada);
+      alert(mensajeError);
+      return null;
     }
 
-    
-    // PASO 3: CANTIDAD (conversion estricta y validacion segura)
-    
-    const entradaCantidad = prompt(
-      `Ingresa la cantidad de bicicletas (entero entre 1 y ${MAX_CANTIDAD_BICICLETAS}):`
-    );
+    return valorValidado;
+  }
 
-    if (entradaCantidad === null) {
-      console.warn('Cotización cancelada al solicitar la cantidad.');
-      alert('Operación cancelada. Volviendo al menú principal.');
-      continue;
+  function ejecutarMenu() {
+    if (typeof prompt !== 'function' || typeof alert !== 'function') {
+      return;
     }
 
-    const cantidad = parsearCantidad(entradaCantidad);
-    if (cantidad === null) {
-      const mensajeCantidad =
-        `Entrada inválida: la cantidad debe ser un número entero entre 1 y ${MAX_CANTIDAD_BICICLETAS}.`;
-      console.warn(mensajeCantidad, 'Valor recibido:', entradaCantidad);
-      alert(mensajeCantidad);
-      continue;
-    }
+    const maxCantidad = obtenerMaxCantidad();
+    console.log('=== Cotizador Interactivo de Rueda Libre v0.3 iniciado ===');
 
-  
-    //DIA DE LA SEMANA (entrada y validacion temprana)//
-    const entradaDia = prompt(
-      'Ingresa el día de la semana (lunes, martes, miércoles, jueves, viernes, sábado, domingo):'
-    );
+    let accionUsuario = '';
 
-    if (entradaDia === null) {
-      console.warn('Cotización cancelada al solicitar el día.');
-      alert('Operación cancelada. Volviendo al menú principal.');
-      continue;
-    }
+    do {
+      const entradaTipo = prompt(
+        'Rueda Libre - Cotizador v0.3\n' +
+          'Ingresa el tipo de bicicleta (urbana, montaña, eléctrica)\n' +
+          "o escribe 'salir' para terminar:"
+      );
 
-    const diaNormalizado = normalizarDia(entradaDia);
-    if (diaNormalizado === null) {
-      const mensajeDia = `Día inválido: "${entradaDia}". Usa un día entre lunes y domingo.`;
-      console.warn(mensajeDia);
-      alert(mensajeDia);
-      continue;
-    }
+      if (entradaTipo === null || entradaTipo === undefined) {
+        accionUsuario = 'salir';
+        console.log('Cotizador cancelado por el usuario.');
+        break;
+      }
 
-    
-    // PASO 5: CUMPLEAÑOS (promocion 3 del area de mercadeo)
-    const entradaCumple = prompt('¿Hoy cumples años? (si / no):');
+      if (typeof entradaTipo === 'string' && normalizarTexto(entradaTipo) === 'salir') {
+        accionUsuario = 'salir';
+        console.log('Sesión del cotizador finalizada.');
+        break;
+      }
 
-    if (entradaCumple === null) {
-      console.warn('Cotización cancelada al consultar cumpleaños.');
-      alert('Operación cancelada. Volviendo al menú principal.');
-      continue;
-    }
+      const tipoNormalizado = normalizarTipoBicicleta(entradaTipo);
+      if (tipoNormalizado === null) {
+        const mensajeTipo = `Tipo de bicicleta inválido: "${entradaTipo}". Opciones: urbana, montaña, eléctrica.`;
+        console.warn(mensajeTipo);
+        alert(mensajeTipo);
+        continue;
+      }
 
-    const esCumpleanos = normalizarCumpleanos(entradaCumple);
+      const planNormalizado = solicitarEntrada({
+        mensaje: 'Ingresa el plan (1 hora, medio día, día completo):',
+        validar: normalizarPlan,
+        construirMensajeError: (entrada) =>
+          `Plan inválido: "${entrada}". Opciones: 1 hora, medio día, día completo.`,
+        etapa: 'solicitar el plan',
+      });
+      if (planNormalizado === null) {
+        continue;
+      }
 
-    
-    if (esCumpleanos === null) {
-      const mensajeCumple = `Respuesta inválida: "${entradaCumple}". Escribe "si" o "no".`;
-      console.warn(mensajeCumple);
-      alert(mensajeCumple);
-      continue;
-    }
+      const cantidad = solicitarEntrada({
+        mensaje: `Ingresa la cantidad de bicicletas (entero entre 1 y ${maxCantidad}):`,
+        validar: parsearCantidad,
+        construirMensajeError: () =>
+          `Entrada inválida: la cantidad debe ser un número entero entre 1 y ${maxCantidad}.`,
+        etapa: 'solicitar la cantidad',
+      });
+      if (cantidad === null) {
+        continue;
+      }
 
-  
-    //TARIFA, SUBTOTAL, PROMOCIONES Y TOTAL//
-    const tarifaUnitaria = obtenerTarifaUnitaria(tipoNormalizado, planNormalizado);
-    if (tarifaUnitaria === 0) {
-      console.warn('No se pudo determinar la tarifa para los datos ingresados.');
-      continue;
-    }
+      const diaNormalizado = solicitarEntrada({
+        mensaje:
+          'Ingresa el día de la semana (lunes, martes, miércoles, jueves, viernes, sábado, domingo):',
+        validar: normalizarDia,
+        construirMensajeError: (entrada) =>
+          `Día inválido: "${entrada}". Usa un día entre lunes y domingo.`,
+        etapa: 'solicitar el día',
+      });
+      if (diaNormalizado === null) {
+        continue;
+      }
 
-    const subtotal = tarifaUnitaria * cantidad;
-    const { descuento, promocionAplicada } = calcularPromocion(
-      tipoNormalizado,
-      diaNormalizado,
-      cantidad,
-      tarifaUnitaria,
-      subtotal
-    );
-    const total = subtotal - descuento;
+      const esCumpleanos = solicitarEntrada({
+        mensaje: '¿Hoy cumples años? (si / no):',
+        validar: normalizarCumpleanos,
+        construirMensajeError: (entrada) =>
+          `Respuesta inválida: "${entrada}". Escribe "si" o "no".`,
+        etapa: 'consultar cumpleaños',
+      });
+      if (esCumpleanos === null) {
+        continue;
+      }
 
-    // Promocion 3: Recorrido guiado gratis por cumpleanos (operador ternario)
-   
-    const beneficioCumple = esCumpleanos
-      ? 'Recorrido guiado GRATIS incluido por tu cumpleaños'
-      : 'No aplica';
+      // Total delegado en cotizar(); los helpers normalizados evitan re-normalizar para el desglose visual
+      const total = cotizar(tipoNormalizado, planNormalizado, cantidad, diaNormalizado);
+      if (total === null) {
+        const mensajeCalculo = 'No se pudo calcular la cotización con los datos ingresados.';
+        console.warn(mensajeCalculo);
+        alert(mensajeCalculo);
+        continue;
+      }
 
-    
-    // PASO 7: SALIDA EN CONSOLA Y ALERT
-    const resumen = construirResumen({
-      tipoNormalizado,
-      planNormalizado,
-      cantidad,
-      diaNormalizado,
-      tarifaUnitaria,
-      subtotal,
-      promocionAplicada,
-      descuento,
-      total,
-      beneficioCumple,
+      const tarifaUnitaria = buscarTarifaNormalizada(tipoNormalizado, planNormalizado);
+      const subtotal = tarifaUnitaria * cantidad;
+      const descuento = subtotal - total;
+      const promocionAplicada = construirTextoPromocion(
+        tipoNormalizado,
+        diaNormalizado,
+        cantidad
+      );
+      const beneficioCumple = esCumpleanos
+        ? 'Recorrido guiado GRATIS incluido por tu cumpleaños'
+        : 'No aplica';
+
+      const resumen = construirResumen({
+        tipoNormalizado,
+        planNormalizado,
+        cantidad,
+        diaNormalizado,
+        tarifaUnitaria,
+        subtotal,
+        promocionAplicada,
+        descuento,
+        total,
+        beneficioCumple,
+      });
+
+      console.log(resumen);
+      alert(resumen);
+
+      const respuestaMenu = prompt(
+        '¿Deseas realizar otra cotización?\n' +
+          "Escribe 'salir' para terminar, o presiona Aceptar para hacer otra cotización:"
+      );
+      accionUsuario =
+        respuestaMenu === null || respuestaMenu === undefined
+          ? 'salir'
+          : typeof respuestaMenu === 'string'
+            ? normalizarTexto(respuestaMenu)
+            : '';
+    } while (accionUsuario !== 'salir');
+
+    console.log('Gracias por usar el cotizador de Rueda Libre.');
+  }
+
+  function crearApi(verificarScope) {
+    return Object.freeze({
+      obtenerTarifa,
+      aplicarPromocion,
+      cotizar,
+      formatearPesos,
+      obtenerTextoPromocion,
+      ejecutarAserciones: (lanzarEnFallo = false) =>
+        ejecutarAserciones(lanzarEnFallo, verificarScope),
     });
+  }
 
-    console.log(resumen);
-    alert(resumen);
+  function iniciar() {
+    const estadoGlobalInicial = capturarEstadoGlobal();
+    let sinFugasAlCargar = false;
+    const api = crearApi(() => sinFugasAlCargar);
+    const esNavegador = typeof window !== 'undefined';
+    const tieneCommonJs = typeof module !== 'undefined' && Boolean(module.exports);
+    const esEjecucionPrincipalNode =
+      tieneCommonJs &&
+      typeof require !== 'undefined' &&
+      require.main === module;
+    const esImportadoComoModulo =
+      tieneCommonJs &&
+      typeof require !== 'undefined' &&
+      require.main !== module;
 
-    // Pregunta final para repetir o cerrar el menu do...while
-    const respuestaMenu = prompt(
-      '¿Deseas realizar otra cotización?\n' +
-        "Escribe 'salir' para terminar, o presiona Aceptar para hacer otra cotización:"
+    if (esNavegador) {
+      window.ruedaLibre = api;
+    }
+
+    if (tieneCommonJs) {
+      module.exports = api;
+    }
+
+    sinFugasAlCargar = verificarSinFugas(estadoGlobalInicial);
+
+    if (esImportadoComoModulo || (!esNavegador && !esEjecucionPrincipalNode)) {
+      return;
+    }
+
+    console.log('Rueda Libre JS v0.3 cargado');
+    mostrarTablaTarifas();
+    sinFugasAlCargar = verificarSinFugas(estadoGlobalInicial);
+    const resultadoPruebas = ejecutarAserciones(
+      esEjecucionPrincipalNode,
+      () => sinFugasAlCargar
     );
-    accionUsuario =
-      respuestaMenu === null
-        ? 'salir'
-        : typeof respuestaMenu === 'string'
-          ? normalizarTexto(respuestaMenu)
-          : '';
-   
-  } while (accionUsuario !== 'salir');
 
-  console.log('Gracias por usar el cotizador de Rueda Libre.');
+    if (esEjecucionPrincipalNode) {
+      const aprobadas = resultadoPruebas.total - resultadoPruebas.fallos.length;
+      console.log(
+        `Aserciones internas: ${aprobadas} aprobadas, ${resultadoPruebas.fallos.length} fallidas.`
+      );
+      return;
+    }
+
+    if (!esRutaDeTarifas()) {
+      return;
+    }
+
+    if (typeof document !== 'undefined' && typeof setTimeout === 'function') {
+      setTimeout(() => {
+        ejecutarMenu();
+      }, 100);
+      return;
+    }
+
+    ejecutarMenu();
+  }
+
+  iniciar();
 })();
