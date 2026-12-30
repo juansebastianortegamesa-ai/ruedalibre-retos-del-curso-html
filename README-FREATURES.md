@@ -212,3 +212,102 @@ B. Suite automatizada de límites en Node.js:
 - Archivos versionados en feature/rl-cotizador-condicionales (sin .vscode/):
   js/main.js, js/pruebas.js/pruebas-cotizador.js, js/capturas/*.png,
   bitacoras.txt
+
+================================================================================
+BITÁCORA - RUEDA LIBRE | COTIZADOR EN FUNCIONES PURAS v0.3
+Repositorio: ruedalibre-retos-del-curso-html (equivalente a rueda-libre)
+Rama: feature/rl-cotizador-funciones
+Archivo principal: js/main.js
+Commit sugerido: refactor(cotizador): separa reglas en funciones puras
+Fecha de pruebas y registro en bitácora: 30/12/2026
+================================================================================
+
+1. QUÉ SE AGREGÓ HOY (PASOS 1 A 5 Y REQUISITOS TÉCNICOS)
+Se refactorizó el cotizador de Rueda Libre de v0.2 a v0.3 bajo el paradigma
+"una función por regla, una regla por función", encapsulado en una IIFE con
+'use strict'. Las únicas constantes fuera de funciones son las 9 tarifas base,
+y se expuso una única API pública congelada en window.ruedaLibre (y
+module.exports para Node.js): obtenerTarifa, aplicarPromocion, cotizar,
+formatearPesos, obtenerTextoPromocion y ejecutarAserciones.
+
+- Paso 1 | Funciones puras por regla (nombres en verbo):
+  * obtenerTarifa(tipo, plan): normaliza entradas y retorna la tarifa unitaria
+    (o 0 si no existe).
+  * aplicarPromocion(subtotal, tipo, dia, cantidad): aplica las reglas de
+    martes 2x1 en urbanas y 20 % de descuento en eléctricas (lunes a jueves),
+    retornando el total redondeado al final (o null ante datos inválidos).
+  * cotizar(tipo, plan, cantidad = 1, dia = 'lunes'): orquesta tarifa y
+    promoción normalizando cada entrada una sola vez. Es pura: solo retorna el
+    total numérico y no imprime.
+  * formatearPesos(valor): formatea moneda con separador de miles usando un
+    ciclo while y template literal (sin Intl), alineando el redondeo con
+    Math.round() nativo de JavaScript.
+
+- Paso 2 | Parámetros por defecto (Defaults):
+  cotizar() define cantidad = 1 y dia = 'lunes' por defecto.
+
+- Paso 3 | Aislamiento de scope:
+  Todas las variables temporales y funciones auxiliares viven encapsuladas en
+  la IIFE. Se implementó verificarSinFugas() con snapshot de Reflect.ownKeys()
+  antes y después de asignar window.ruedaLibre para comprobar que no se filtren
+  propiedades al scope global.
+
+- Paso 4 | Pruebas con console.assert:
+  Se agregaron 10 aserciones internas en ejecutarAserciones(): los 6 casos del
+  día 2, 3 casos de borde corregidos y 1 verificación real de scope sin fugas.
+
+- Paso 5 | Limpieza y correcciones de bordes:
+  * ejecutarMenu() ahora delega el cálculo del total a cotizar(), reutiliza
+    helpers normalizados para armar el resumen visual y centraliza la lectura
+    y validación de prompt() en solicitarEntrada().
+  * obtenerTextoPromocion(tipo, dia, cantidad): decide el texto del 2x1 por
+    cantidad >= 2 para evitar resultados incorrectos si un caller externo pasa 0.
+  * multiplicarYRedondearFraccion(): calcula 2x1 y 20 % por cociente y resto
+    para evitar pérdida de precisión float64 cerca de Number.MAX_SAFE_INTEGER.
+  * Se agregó setTimeout(..., 100) al lanzar ejecutarMenu() en el navegador para
+    que paginas/tarifas.html se renderice completa antes de mostrar prompt().
+
+2. COMPATIBILIDAD CON HTML
+- paginas/reservas.html:
+  * Se actualizaron los atributos value de <select id="duracion"> a "1 hora",
+    "medio día" y "día completo" para coincidir con normalizarPlan().
+  * Se envolvió el script inline de validación Bootstrap en DOMContentLoaded
+    para asegurar que window.ruedaLibre ya esté cargado cuando se conecte.
+- index.html y paginas/tarifas.html: sin cambios en su lógica ni contenido.
+- Favicon: se indicó agregar <link rel="icon" type="image/png" ...> apuntando a
+  LogotipocircularRuedaLibre.png en el <head> de las tres páginas para eliminar
+  el error 404 de /favicon.ico sin convertir a formato .ico.
+
+3. CUMPLIMIENTO DE CRITERIOS (CHECK)
+- [OK] cotizar retorna el total y no imprime (es pura).
+- [OK] Las 6 aserciones (10 en total) pasan sin mensajes de error en consola.
+- [OK] No hay código duplicado del cálculo en el menú.
+- [OK] El menú sigue funcionando igual en paginas/tarifas.html.
+
+4. EVIDENCIAS Y RESULTADOS DE PRUEBAS
+A. Pruebas en Node.js:
+   - Comando: node .\main-gemini.js
+     Resultado: Aserciones internas: 10 aprobadas, 0 fallidas. Exit code: 0.
+   - Comando: $env:ARCHIVO='main-gemini.js'; node --test .\pruebas-objetivas.test.js
+     Resultado: 12 pruebas aprobadas, 0 fallidas (96.2436 ms).
+
+B. Pruebas en navegador real (Brave + Live Server en paginas/tarifas.html):
+   - Se confirmó "Rueda Libre JS v0.3 cargado" (main.js:747), renderización
+     completa de la página (sin pantalla negra) y 0 fallos de console.assert.
+   - Caso A (urbana | 1 hora | 3 | martes | si):
+     Subtotal $30.000 | Descuento $10.000 (Martes 2x1, pagas 2 de 3) |
+     TOTAL A PAGAR: $20.000 | Recorrido guiado GRATIS incluido por tu cumpleaños.
+   - Caso B (eléctrica | medio día | 2 | miércoles | no):
+     Subtotal $140.000 | Descuento $28.000 (20 %) |
+     TOTAL A PAGAR: $112.000 | Cumpleaños: No aplica.
+   - Caso C (montaña | día completo | 4 | sábado | no):
+     Subtotal $280.000 | Promoción Ninguna | Descuento $0 |
+     TOTAL A PAGAR: $280.000 | Cumpleaños: No aplica.
+   - Caso borde máximo (eléctrica | día completo | 6 | domingo | no):
+     Subtotal $660.000 | Promoción Ninguna | Descuento $0 |
+     TOTAL A PAGAR: $660.000 | Cumpleaños: No aplica.
+   - Validación temprana: entradas inválidas (plan "1" y tipo "") mostraron
+     console.warn y alert() sin romper el flujo, permitiendo continuar hasta
+     cancelar.
+
+     
